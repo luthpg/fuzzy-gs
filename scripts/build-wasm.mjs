@@ -16,29 +16,41 @@ const wasmOutputPath = path.join(
 );
 const generatedTsPath = path.join(rootDir, "src", "wasm-binary.ts");
 
-function runDocker(args) {
-  console.log(`> docker ${args.join(" ")}`);
-  execFileSync("docker", args, { cwd: rootDir, stdio: "inherit" });
+const useNative =
+  process.argv.includes("--native") || process.env.FUZZY_WASM_NATIVE === "1";
+
+function runCommand(cmd, args, cwd = rootDir) {
+  console.log(`> ${cmd} ${args.join(" ")}`);
+  execFileSync(cmd, args, { cwd, stdio: "inherit" });
 }
 
-console.log("[1/3] Building Rust Wasm Docker builder image...");
-runDocker(["build", "-t", imageName, "."]);
+if (useNative) {
+  console.log("[1/2] Compiling Rust crate natively to wasm32-unknown-unknown...");
+  runCommand(
+    "cargo",
+    ["build", "--release", "--target", "wasm32-unknown-unknown"],
+    path.join(rootDir, "rust"),
+  );
+} else {
+  console.log("[1/3] Building Rust Wasm Docker builder image...");
+  runCommand("docker", ["build", "-t", imageName, "."]);
 
-console.log("[2/3] Compiling Rust crate to wasm32-unknown-unknown inside Docker...");
-runDocker([
-  "run",
-  "--rm",
-  "-v",
-  `${rootDir}:/workspace`,
-  "-w",
-  "/workspace/rust",
-  imageName,
-  "cargo",
-  "build",
-  "--release",
-  "--target",
-  "wasm32-unknown-unknown",
-]);
+  console.log("[2/3] Compiling Rust crate to wasm32-unknown-unknown inside Docker...");
+  runCommand("docker", [
+    "run",
+    "--rm",
+    "-v",
+    `${rootDir}:/workspace`,
+    "-w",
+    "/workspace/rust",
+    imageName,
+    "cargo",
+    "build",
+    "--release",
+    "--target",
+    "wasm32-unknown-unknown",
+  ]);
+}
 
 if (!existsSync(wasmOutputPath)) {
   throw new Error(`Wasm binary not found at: ${wasmOutputPath}`);
