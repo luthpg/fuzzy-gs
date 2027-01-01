@@ -1,57 +1,176 @@
-# gas-wasm-lab
+# fuzzy-gs
 
-Google Apps Script (V8 ランタイム) 向け `gasbombe` (`server-ts`) ベースの、**Rust 製 WebAssembly (Wasm) インライン同梱・名寄せ／ファジー検索ライブラリ＆検証プロジェクト**です。
+[![README-ja](https://img.shields.io/badge/日本語-blue?logo=ReadMe)](./README.ja.md)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![GitHub issues](https://img.shields.io/github/issues/luthpg/fuzzy-gs.svg)](https://github.com/luthpg/fuzzy-gs/issues)
 
-## 主な特徴
+A fast Japanese text normalization, deduplication, and fuzzy search library for **Google Apps Script (V8)** and **Node.js / browsers**, powered by an inline **Rust WebAssembly** core.
 
-- **ゼロ依存・Wasm インライン同梱**: Docker 上でコンパイルした Rust Wasm（約 24 KB）を Base64 埋め込み。GAS (`Utilities.base64Decode`)・Node.js・ブラウザすべてで同期ロード可能（実機コールドスタート約 13 ms）。
-- **スプレッドシート名寄せ・ファジー検索向け実用 API**:
-  - `normalizeText(input, options)`: 全角/半角 NFKC・空白/記号除去・日本の法人格（`株式会社`, `(株)`, `合同会社` 等）の除去に対応
-  - `levenshtein(a, b)` / `jaroWinkler(a, b)` / `similarity(a, b, algorithm)`: UTF-16 ベースで日本語文字を正確に比較（`TextEncoder` 不要）
-  - `findDuplicates(items, options)`: 全ペア $O(N^2)$ の重複・類似候補を一括抽出（Wasm 側早期打ち切り対応）
-  - `groupDuplicates(items, options)`: Union-Find で類似ペアを名寄せグループへクラスタリング
-  - `fuzzySearch(query, candidates, options)`: 1 対多のファジー検索（上位 `topK` 件をスコア降順で返却）
-- **最新ツールチェーン（`gasbombe/server-ts` latest ベース）**:
-  - `rolldown` + `rolldown-plugin-remove-export@1` + `tsdown` + `typescript@7` + `vitest@5` + `@biomejs/biome@2.6` + `@google/clasp@3`
+## Features
 
-## コマンド
+- **Inline Rust Wasm, zero runtime dependencies**: Compiles a ~33 KB Rust `wasm32-unknown-unknown` binary and embeds it as Base64. Instantiates synchronously on GAS V8 (`Utilities.base64Decode`, ~8 ms cold start), Node.js, and browsers. Operates directly on UTF-16 code units, so `TextEncoder` is not required.
+- **Japanese text normalization (`normalizeText`)**: Handles NFKC width/half-width kana normalization, lowercasing, space and punctuation removal, Japanese corporate entity stripping (`株式会社`, `(株)`, `合同会社`, etc.), Katakana-to-Hiragana unification (`unifyKana`), Kanji variant unification (`unifyVariants`: `髙/高`, `﨑/崎`, `齋/斉`, `渡邊/渡辺`, `𠮷/吉`, etc.), and custom replacement maps (`customMap`).
+- **Three similarity algorithms**:
+  - `levenshtein`: Edit distance with early exit in Wasm (good for typos and fixed-format names)
+  - `jaro-winkler`: Prefix-weighted similarity (good for company and person names)
+  - `bigram`: 2-gram Sørensen-Dice similarity (good for addresses and product names with word-order differences)
+- **Spreadsheet-ready workflows**: Includes pairwise deduplication (`findDuplicates`), Union-Find clustering (`groupDuplicates`), column group-ID annotation (`annotateDuplicateGroups`), pre-normalized reusable searchers (`createFuzzySearcher`), batch 2D-array fuzzy VLOOKUP (`fuzzyLookup`), and direct `SpreadsheetApp.Range` helpers (`annotateRangeDuplicates`, `fuzzyLookupRange`).
+- **Clean GAS Library surface**: Exposes only the 13 public API functions as top-level GAS functions with GAS-compatible JSDoc (`Object`-rounded types + consumer `@type` examples), ready for TypeScript type generation with [`@ciderjs/dgs`](https://github.com/ciderjs/dgs).
+
+## Usage
+
+### Google Apps Script Library (`Fuzzy`)
+
+After adding this project as a GAS library with the identifier `Fuzzy`:
+
+#### 1. Annotate duplicate groups directly on a sheet
+
+```js
+function markDuplicateCustomers() {
+  const sheet = SpreadsheetApp.getActiveSheet();
+  const sourceRange = sheet.getRange("A2:A1001");
+  const outputRange = sheet.getRange("B2:B1001");
+
+  const summary = Fuzzy.annotateRangeDuplicates(sourceRange, outputRange, {
+    algorithm: "levenshtein",
+    maxDistance: 1,
+    prefix: "G",
+    padLength: 3,
+    normalize: {
+      stripCorporateType: true,
+      unifyKana: true,
+      unifyVariants: true,
+    },
+  });
+
+  Logger.log(summary); // { totalRows: 1000, groupCount: ..., duplicateRows: ... }
+}
+```
+
+#### 2. Batch fuzzy VLOOKUP between sheets
+
+```js
+function lookupCustomerIds() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const querySheet = ss.getSheetByName("Orders");
+  const masterSheet = ss.getSheetByName("Customers");
+
+  const summary = Fuzzy.fuzzyLookupRange(
+    querySheet.getRange("A2:A501"),   // Query column
+    masterSheet.getRange("A2:C2001"), // Master table
+    querySheet.getRange("B2:D501"),   // Output: [value, matchedKey, score]
+    {
+      keyColumn: 0,
+      valueColumn: 1,
+      algorithm: "jaro-winkler",
+      minScore: 0.85,
+      normalize: {
+        stripCorporateType: true,
+        unifyKana: true,
+        unifyVariants: true,
+      },
+    },
+  );
+
+  Logger.log(summary); // { totalQueries: 500, matchedCount: ..., unmatchedCount: ... }
+}
+```
+
+#### 3. Reuse a pre-normalized searcher for large masters
+
+```js
+function matchManyQueries() {
+  const masterNames = ["株式会社 サイダー・ラボ", "髙橋 齋藤 事務所", "合同会社サンライズ"];
+  const searcher = Fuzzy.createFuzzySearcher(masterNames, {
+    algorithm: "jaro-winkler",
+    minScore: 0.8,
+    normalize: {
+      stripCorporateType: true,
+      unifyKana: true,
+      unifyVariants: true,
+    },
+  });
+
+  const hits = searcher.matchMany(["(株)さいだーらぼ", "高橋斉藤事務所"]);
+  Logger.log(hits);
+}
+```
+
+> **TypeScript (`clasp`) users**: You can generate global `Fuzzy` namespace `.d.ts` definitions directly from the deployed GAS library using [`@ciderjs/dgs`](https://github.com/ciderjs/dgs).
+
+### Node.js / Bundled TypeScript (ESM)
+
+```ts
+import { createFuzzySearcher, fuzzyLookup, groupDuplicates } from "@ciderjs/fuzzy-gs";
+
+const groups = groupDuplicates(
+  ["株式会社 サイダー・ラボ", "(株)さいだーらぼ", "髙橋 齋藤", "高橋 斉藤"],
+  {
+    algorithm: "levenshtein",
+    maxDistance: 1,
+    normalize: {
+      stripCorporateType: true,
+      unifyKana: true,
+      unifyVariants: true,
+    },
+  },
+);
+
+const searcher = createFuzzySearcher(["株式会社サイダーラボ", "合同会社サンライズ"], {
+  algorithm: "jaro-winkler",
+  minScore: 0.8,
+  normalize: { stripCorporateType: true, unifyKana: true },
+});
+
+const best = searcher.match("さいだーらぼ");
+```
+
+## Public API (13 Functions)
+
+| Function | Summary |
+| :--- | :--- |
+| `normalizeText(input, options?)` | Normalize Japanese text (NFKC, case, spaces, punctuation, corporate type, kana, kanji variants, `customMap`) |
+| `levenshtein(a, b)` | UTF-16 Levenshtein edit distance via Rust Wasm |
+| `jaroWinkler(a, b)` | UTF-16 Jaro-Winkler similarity (`0.0` – `1.0`) via Rust Wasm |
+| `bigramDice(a, b)` | UTF-16 2-gram Sørensen-Dice similarity (`0.0` – `1.0`) via Rust Wasm |
+| `similarity(a, b, algorithm?)` | Normalized similarity (`0.0` – `1.0`) using `"levenshtein"`, `"jaro-winkler"`, or `"bigram"` |
+| `findDuplicates(items, options?)` | Extract all similar pairs in descending score order via batch Wasm execution |
+| `groupDuplicates(items, options?)` | Cluster similar pairs into deduplication groups via Union-Find |
+| `annotateDuplicateGroups(items, options?)` | Return a same-length group ID array (e.g. `["G001", "G001", "", "G002", "G002"]`) |
+| `fuzzySearch(query, candidates, options?)` | Search top-K matches for a single query |
+| `createFuzzySearcher(candidates, options?)` | Pre-normalize candidates once and return a reusable searcher (`size`, `search`, `match`, `matchMany`) |
+| `fuzzyLookup(queries, masterRows, options?)` | Batch fuzzy VLOOKUP against a 2D array (`getValues()` format) |
+| `annotateRangeDuplicates(sourceRange, outputRange, options?)` | Read a 1-column `SpreadsheetApp.Range`, group duplicates, and write group IDs to `outputRange` |
+| `fuzzyLookupRange(queryRange, masterRange, outputRange, options?)` | Batch fuzzy VLOOKUP between `SpreadsheetApp.Range`s and write `[value, matchedKey, score]` |
+
+## GAS V8 Measured Performance
+
+Measured on live Google Apps Script (V8 runtime) with the 33.11 KB inline Rust Wasm build:
+
+| Benchmark | Result |
+| :--- | :--- |
+| Cold start (Base64 decode + `WebAssembly.Module` + `Instance`) | **8 ms** |
+| Levenshtein all-pairs (`n = 500` / 124,750 pairs) | **42 ms** (3.00x vs pure JS) |
+| Levenshtein all-pairs (`n = 1,000` / 499,500 pairs) | **169 ms** (2.34x vs pure JS) |
+| Levenshtein all-pairs (`n = 2,000` / 1,999,000 pairs) | **1,037 ms** (1.72x vs pure JS) |
+| `groupDuplicates` (`n = 1,000`) | **41 ms** |
+| `fuzzySearch` against 10,000 candidates (pre-normalized / with normalize) | **2–8 ms** / **29–38 ms** |
+
+## Development
+
+Docker is used to compile the Rust Wasm binary (`rust:1-slim`, `wasm32-unknown-unknown`), so no local Rust toolchain is required.
 
 ```bash
 pnpm install
-pnpm build:wasm   # Docker (rust:1-slim) で Rust -> .wasm -> src/wasm-binary.ts 生成
-pnpm build:lib    # npm ライブラリ用 dist/lib/index.mjs + .d.mts ビルド
-pnpm build:gas    # GAS 実機用 dist/app.js + dist/appsscript.json ビルド (rolldown)
-pnpm build        # 上記すべてを一括ビルド
-pnpm test         # Vitest ユニットテスト
-pnpm check        # Biome リント・フォーマット
-pnpm push         # clasp push (要 .clasp.json 設定)
+pnpm build:wasm   # Compile Rust -> .wasm in Docker and generate src/wasm-binary.ts
+pnpm build:lib    # Build ESM library + .d.mts into dist/lib/
+pnpm build:gas    # Bundle GAS library into dist/gas/app.js + dist/gas/appsscript.json
+pnpm build        # Run build:wasm, build:lib, and build:gas
+pnpm test         # Run Vitest unit tests
+pnpm check        # Run Biome lint & format
+pnpm push         # Push to GAS via clasp (requires .clasp.json)
 ```
 
-## GAS 実機での利用例
+## License
 
-```ts
-// ライブラリ「Fuzzy」から関数を引用
-const { findDuplicates, fuzzySearch, groupDuplicates } = Fuzzy;
-
-function checkCustomerDuplicates() {
-  const sheet = SpreadsheetApp.getActiveSheet();
-  const names = sheet.getRange("A2:A1001").getValues().flat().map(String);
-
-  // 1. 表記ゆれを吸収して重複グループを抽出
-  const groups = groupDuplicates(names, {
-    algorithm: "levenshtein",
-    maxDistance: 2,
-    normalize: { stripCorporateType: true },
-  });
-
-  // 2. マスタからファジー検索
-  const hits = fuzzySearch("ｻｲﾀﾞｰﾗﾎﾞ", names, {
-    algorithm: "jaro-winkler",
-    minScore: 0.75,
-    topK: 5,
-    normalize: { stripCorporateType: true },
-  });
-
-  Logger.log({ groups, hits });
-}
-```
+[MIT](LICENSE)

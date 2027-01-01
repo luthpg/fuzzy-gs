@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
-const imageName = "gas-wasm-lab-rust-builder";
+const imageName = "fuzzy-gs-rust-builder";
 const wasmOutputPath = path.join(
   rootDir,
   "rust",
