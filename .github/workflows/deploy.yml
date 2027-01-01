@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ github.workflow }}-${{ github.ref }}
+  group: deploy-prod
   cancel-in-progress: false
 
 jobs:

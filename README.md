@@ -168,10 +168,10 @@ pnpm build:gas    # Bundle GAS library into dist/gas/app.js + dist/gas/appsscrip
 pnpm build        # Run build:wasm, build:lib, and build:gas
 pnpm test         # Run Vitest unit tests
 pnpm check        # Run Biome lint & format
-pnpm env          # Configure .clasp-prod.json / .env.prod / GitHub Secrets via @ciderjs/gasbombe
-pnpm push         # Push dist/gas/ to GAS via clasp (.clasp-prod.json)
-pnpm deploy       # Create initial GAS deployment and save GAS_DEPLOYMENT_ID to .env.prod
-pnpm update       # Update existing GAS deployment (creates a new library version)
+pnpm run env      # Configure .clasp-prod.json / .env.prod / GitHub Secrets via @ciderjs/gasbombe
+pnpm run push     # Push dist/gas/ to GAS via clasp (.clasp-prod.json)
+pnpm run deploy   # Create initial GAS deployment and save GAS_DEPLOYMENT_ID to .env.prod
+pnpm run update   # Update existing GAS deployment (creates a new library version)
 ```
 
 ### GAS Library CD (GitHub Actions)
@@ -180,9 +180,9 @@ pnpm update       # Update existing GAS deployment (creates a new library versio
 
 Required GitHub Repository Secrets (matching `@ciderjs/gasbombe` `prod` convention):
 
-- `CLASPRC_JSON`: Contents of `~/.clasprc.json`
-- `CLASP_JSON_PROD`: Contents of `.clasp-prod.json` (`rootDir: "dist/gas"`)
-- `GAS_DEPLOYMENT_ID_PROD`: GAS Deployment ID recorded in `.env.prod` (see `.env.prod.example`)
+- `CLASPRC_JSON`: Base64-encoded contents of `~/.clasprc.json`
+- `CLASP_JSON_PROD`: Base64-encoded contents of `.clasp-prod.json` (`rootDir: "dist/gas"`)
+- `GAS_DEPLOYMENT_ID_PROD`: Plain-text GAS Deployment ID recorded in `.env.prod` (not Base64-encoded; see `.env.prod.example`)
 
 ## License
 

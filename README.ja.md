@@ -168,10 +168,10 @@ pnpm build:gas    # GAS ライブラリ用 dist/gas/app.js + dist/gas/appsscript
 pnpm build        # build:wasm / build:lib / build:gas を一括実行
 pnpm test         # Vitest ユニットテストを実行
 pnpm check        # Biome によるリント・フォーマットを実行
-pnpm env          # @ciderjs/gasbombe で .clasp-prod.json / .env.prod / GitHub Secrets を設定
-pnpm push         # clasp で dist/gas/ を GAS へ反映（.clasp-prod.json）
-pnpm deploy       # 初回デプロイメントを発行し .env.prod へ GAS_DEPLOYMENT_ID を保存
-pnpm update       # 既存デプロイメントを更新して新しいライブラリ版を発行
+pnpm run env      # @ciderjs/gasbombe で .clasp-prod.json / .env.prod / GitHub Secrets を設定
+pnpm run push     # clasp で dist/gas/ を GAS へ反映（.clasp-prod.json）
+pnpm run deploy   # 初回デプロイメントを発行し .env.prod へ GAS_DEPLOYMENT_ID を保存
+pnpm run update   # 既存デプロイメントを更新して新しいライブラリ版を発行
 ```
 
 ### GAS ライブラリ向け CD（GitHub Actions）
@@ -180,9 +180,9 @@ pnpm update       # 既存デプロイメントを更新して新しいライブ
 
 必要な GitHub Repository Secrets（`@ciderjs/gasbombe` の `prod` 規約に準拠）:
 
-- `CLASPRC_JSON`: `~/.clasprc.json` の内容
-- `CLASP_JSON_PROD`: `.clasp-prod.json` の内容（`rootDir: "dist/gas"`）
-- `GAS_DEPLOYMENT_ID_PROD`: `.env.prod` に記録されたデプロイメント ID（雛形は `.env.prod.example` を参照）
+- `CLASPRC_JSON`: `~/.clasprc.json` の内容を Base64 エンコードした文字列
+- `CLASP_JSON_PROD`: `.clasp-prod.json`（`rootDir: "dist/gas"`）の内容を Base64 エンコードした文字列
+- `GAS_DEPLOYMENT_ID_PROD`: `.env.prod` に記録されたデプロイメント ID（平文・Base64 エンコード不要。雛形は `.env.prod.example` を参照）
 
 ## ライセンス
 
