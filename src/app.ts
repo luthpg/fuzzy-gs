@@ -262,10 +262,10 @@ export function fuzzyLookup(
  *
  * @param {Object} sourceRange 読み込み元の SpreadsheetApp.Range オブジェクト（1 列分、例: sheet.getRange("A2:A1001")）。
  *   ※GAS ライブラリ制約のため型は Object に丸めています。
- *   利用側での引数 JSDoc 型補完例: `@type {GoogleAppsScript.Spreadsheet.Range}`
+ *   利用側での引数 JSDoc 型補完例: `@type {SpreadsheetApp.Range}`
  * @param {Object} outputRange 書き戻し先の SpreadsheetApp.Range オブジェクト（sourceRange と同じ行数・1 列分、例: sheet.getRange("B2:B1001")）。
  *   ※GAS ライブラリ制約のため型は Object に丸めています。
- *   利用側での引数 JSDoc 型補完例: `@type {GoogleAppsScript.Spreadsheet.Range}`
+ *   利用側での引数 JSDoc 型補完例: `@type {SpreadsheetApp.Range}`
  * @param {Object} [options] AnnotateDuplicateGroupsOptions オブジェクト（省略可）。
  *   利用側での引数 JSDoc 型補完例:
  *   `@type {{ algorithm?: "levenshtein" | "jaro-winkler" | "bigram", maxDistance?: number, minScore?: number, limit?: number, normalize?: boolean | { nfkc?: boolean, lowercase?: boolean, removeSpaces?: boolean, removePunctuation?: boolean, stripCorporateType?: boolean, unifyKana?: boolean, unifyVariants?: boolean, customMap?: Record<string, string> }, prefix?: string, padLength?: number, emptyValue?: string }}`
@@ -309,13 +309,13 @@ export function annotateRangeDuplicates(
  *
  * @param {Object} queryRange 照合元クエリ列の SpreadsheetApp.Range オブジェクト（1 列分、例: sheet.getRange("A2:A501")）。
  *   ※GAS ライブラリ制約のため型は Object に丸めています。
- *   利用側での引数 JSDoc 型補完例: `@type {GoogleAppsScript.Spreadsheet.Range}`
+ *   利用側での引数 JSDoc 型補完例: `@type {SpreadsheetApp.Range}`
  * @param {Object} masterRange 照合先マスタ表の SpreadsheetApp.Range オブジェクト（複数列可、例: masterSheet.getRange("A2:D1001")）。
  *   ※GAS ライブラリ制約のため型は Object に丸めています。
- *   利用側での引数 JSDoc 型補完例: `@type {GoogleAppsScript.Spreadsheet.Range}`
+ *   利用側での引数 JSDoc 型補完例: `@type {SpreadsheetApp.Range}`
  * @param {Object} outputRange 書き戻し先の SpreadsheetApp.Range オブジェクト（queryRange と同じ行数・3 列分: [取得値, 一致キー, スコア]）。
  *   ※GAS ライブラリ制約のため型は Object に丸めています。
- *   利用側での引数 JSDoc 型補完例: `@type {GoogleAppsScript.Spreadsheet.Range}`
+ *   利用側での引数 JSDoc 型補完例: `@type {SpreadsheetApp.Range}`
  * @param {Object} [options] FuzzyLookupOptions オブジェクト（FuzzySearchOptions から `topK` を除いた構成 + `keyColumn` / `valueColumn`。内部で `match` を使うため `topK` は無効、省略可）。
  *   利用側での引数 JSDoc 型補完例:
  *   `@type {{ algorithm?: "levenshtein" | "jaro-winkler" | "bigram", maxDistance?: number, minScore?: number, normalize?: boolean | { nfkc?: boolean, lowercase?: boolean, removeSpaces?: boolean, removePunctuation?: boolean, stripCorporateType?: boolean, unifyKana?: boolean, unifyVariants?: boolean, customMap?: Record<string, string> }, keyColumn?: number, valueColumn?: number }}`

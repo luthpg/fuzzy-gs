@@ -21,7 +21,10 @@ A fast Japanese text normalization, deduplication, and fuzzy search library for 
 
 ### Google Apps Script Library (`Fuzzy`)
 
-After adding this project as a GAS library with the identifier `Fuzzy`:
+Add this library to your Apps Script project (**Libraries `+`** in the Apps Script editor) with the following Script ID and identifier:
+
+- **Script ID**: `1_Sn7RelG8H0wqPSGy1YASLKQgfndfawxs4G1wsY1Thil0j_uaE00MlZ0`
+- **Identifier**: `Fuzzy`
 
 #### 1. Annotate duplicate groups directly on a sheet
 

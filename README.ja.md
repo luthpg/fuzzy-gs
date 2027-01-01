@@ -21,7 +21,10 @@ Google Apps Script（V8）と Node.js・ブラウザの双方で動作する、R
 
 ### Google Apps Script ライブラリとして使う（識別子: `Fuzzy`）
 
-GAS プロジェクトへライブラリを追加し、識別子を `Fuzzy` として利用する例です。
+Apps Script エディタの「ライブラリ `+`」から以下のスクリプト ID を入力し、識別子を `Fuzzy` として追加してください。
+
+- **スクリプト ID**: `1_Sn7RelG8H0wqPSGy1YASLKQgfndfawxs4G1wsY1Thil0j_uaE00MlZ0`
+- **識別子**: `Fuzzy`
 
 #### 1. シートの顧客名列から重複グループ ID を隣列へ書き戻す
 
