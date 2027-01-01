@@ -168,8 +168,21 @@ pnpm build:gas    # Bundle GAS library into dist/gas/app.js + dist/gas/appsscrip
 pnpm build        # Run build:wasm, build:lib, and build:gas
 pnpm test         # Run Vitest unit tests
 pnpm check        # Run Biome lint & format
-pnpm push         # Push to GAS via clasp (requires .clasp.json)
+pnpm env          # Configure .clasp-prod.json / .env.prod / GitHub Secrets via @ciderjs/gasbombe
+pnpm push         # Push dist/gas/ to GAS via clasp (.clasp-prod.json)
+pnpm deploy       # Create initial GAS deployment and save GAS_DEPLOYMENT_ID to .env.prod
+pnpm update       # Update existing GAS deployment (creates a new library version)
 ```
+
+### GAS Library CD (GitHub Actions)
+
+`.github/workflows/deploy.yml` builds and publishes the GAS library on `v*` tag pushes (push + version update) or manual `workflow_dispatch` (`push-only` / `release-version`).
+
+Required GitHub Repository Secrets (matching `@ciderjs/gasbombe` `prod` convention):
+
+- `CLASPRC_JSON`: Contents of `~/.clasprc.json`
+- `CLASP_JSON_PROD`: Contents of `.clasp-prod.json` (`rootDir: "dist/gas"`)
+- `GAS_DEPLOYMENT_ID_PROD`: GAS Deployment ID recorded in `.env.prod` (see `.env.prod.example`)
 
 ## License
 

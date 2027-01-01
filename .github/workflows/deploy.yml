@@ -1,0 +1,99 @@
+name: Deploy GAS Library
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Deploy mode (push-only updates HEAD only; release-version also updates deployment version)"
+        required: true
+        default: "release-version"
+        type: choice
+        options:
+          - push-only
+          - release-version
+      description:
+        description: "Version description (optional; defaults to tag name or manual release label)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy GAS Library
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Determine deploy mode
+        id: deploy_mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_DESCRIPTION: ${{ inputs.description }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "mode=$INPUT_MODE" >> "$GITHUB_OUTPUT"
+            DESC="${INPUT_DESCRIPTION:-Manual release ($REF_NAME)}"
+          else
+            echo "mode=release-version" >> "$GITHUB_OUTPUT"
+            DESC="$REF_NAME"
+          fi
+          {
+            echo "description<<EOF"
+            echo "$DESC"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Rust Wasm binary
+        run: |
+          rustup target add wasm32-unknown-unknown
+          node scripts/build-wasm.mjs --native
+
+      - name: Run CI checks and build
+        run: pnpm run ci
+
+      - name: Restore clasp credentials
+        uses: ciderjs/setup-clasp-auth@v1.0.1
+        with:
+          clasprc_json: ${{ secrets.CLASPRC_JSON }}
+          clasp_json: ${{ secrets.CLASP_JSON_PROD }}
+          clasp_json_path: .clasp-prod.json
+
+      - name: Push to Google Apps Script
+        run: pnpm run push
+
+      - name: Update GAS library version
+        if: steps.deploy_mode.outputs.mode == 'release-version'
+        env:
+          GAS_DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID_PROD }}
+          DEPLOY_DESCRIPTION: ${{ steps.deploy_mode.outputs.description }}
+        run: pnpm run update -- -d "$DEPLOY_DESCRIPTION"

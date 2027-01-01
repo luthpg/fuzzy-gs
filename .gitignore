@@ -3,3 +3,5 @@ dist/
 rust/target/
 src/wasm-binary.ts
 .clasp.json
+.clasp-prod.json
+.env.prod

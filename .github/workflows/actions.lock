@@ -7,6 +7,11 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
         - 'pnpm/action-setup@v6.1.1'
+    '.github/workflows/deploy.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-node@v7.2.0'
+        - 'ciderjs/setup-clasp-auth@v1.0.1'
+        - 'pnpm/action-setup@v6.1.1'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -18,6 +23,11 @@ dependencies:
         commit: 'sha1-8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         owner_id: 44036562
         repo_id: 189476904
+    'ciderjs/setup-clasp-auth@v1.0.1':
+        ref: 'v1.0.1'
+        commit: 'sha1-272ca1d85a2c08f43d63f73b099628673a383157'
+        owner_id: 371085665
+        repo_id: 1089145911
     'pnpm/action-setup@v6.1.1':
         ref: 'v6.1.1'
         commit: 'sha1-73e46992e05b19abd31f2f3c20e0e7370d762115'
